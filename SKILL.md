@@ -7,7 +7,12 @@ description: Use when the user asks for real-time stock quotes, price checks, ma
 
 ## Overview
 
-This skill provides real-time stock market data using the `yfinance` Python library. It can fetch prices, changes, and basic fundamentals for stocks in US, HK, CN, and other markets supported by Yahoo Finance.
+This skill provides real-time stock market data using the `yfinance` Python library. It enables agents to fetch prices for US, HK, CN, and global markets.
+
+**Key Capabilities:**
+*   **Live Pricing**: Fetches real-time data for active markets.
+*   **Extended Hours**: Automatically detects and returns **Pre-market** and **After-hours** prices for US stocks when available.
+*   **Smart Fallback**: Prioritizes the most relevant "last trade" (e.g., Post-market price > Regular close) to ensure actionable insights.
 
 ## Usage
 
@@ -30,19 +35,23 @@ python3 /Users/j/.openclaw/skills/stock-insight/scripts/quote.py TICKER [TICKER 
 
 ```json
 {
-  "06809.HK": {
-    "symbol": "06809.HK",
-    "name": "MONTAGE TECH",
-    "price": 106.89,
-    "currency": "HKD",
-    "change": -5.5,
-    "pct_change": -4.89,
+  "MU": {
+    "symbol": "MU",
+    "name": "Micron Technology, Inc.",
+    "price": 398.75,
+    "market_state": "Pre-market",
+    "currency": "USD",
+    "change": 19.09,
+    "pct_change": 5.03,
+    "market_cap": 430946254848,
     "status": "success"
   }
 }
 ```
 
+*   **market_state**: Indicates if the price is from `Regular`, `Pre-market`, `After-hours`, or `Live` trading.
+
 ## Common Mistakes
 
 *   **Wrong Suffix**: Forgetting `.HK` or `.SS` will often fail or return a different US OTC stock. Always check if the user implies a specific market (e.g., "A-share" -> .SS/.SZ, "Hong Kong" -> .HK).
-*   **Delay**: Data may be delayed by 15-20 minutes depending on the exchange.
+*   **Market State Confusion**: If `price` differs significantly from yesterday's close, check `market_state`. Pre/Post-market volatility can be high and may not reflect the next official open.
