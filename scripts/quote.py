@@ -16,20 +16,55 @@ def get_quote(tickers):
             # Try to get detailed info first for accuracy (price, name, etc.)
             try:
                 info = stock.info
-                # currentPrice handles pre-market/live better than fast_info.last_price in some cases
-                # regularMarketPrice is the most reliable "last traded price" during regular hours
-                price = info.get('regularMarketPrice') or info.get('currentPrice') or fast_info.last_price
+                
+                # Check Market State (Pre/Post/Regular)
+                # Yahoo often provides 'preMarketPrice' and 'postMarketPrice'
+                pre_price = info.get('preMarketPrice')
+                post_price = info.get('postMarketPrice')
+                reg_price = info.get('regularMarketPrice')
+                
+                # Determine which price to show based on availability and logic
+                # Priority: Post > Pre > Regular (assuming we want the absolute latest trade)
+                # But we should label it.
+                
+                price = reg_price
+                market_state = "Regular"
+                
+                # If we have post-market data and it's different from regular, use it
+                if post_price and post_price != reg_price:
+                    price = post_price
+                    market_state = "After-hours"
+                elif pre_price and pre_price != reg_price and pre_price is not None:
+                     # Check if pre-market is actually 'current' (sometimes it's stale from yesterday morning?)
+                     # Usually yahoo clears it. Let's assume if it's there, it's relevant.
+                     price = pre_price
+                     market_state = "Pre-market"
+                elif info.get('currentPrice') and info.get('currentPrice') != reg_price:
+                     # Fallback for other markets or weird states
+                     price = info.get('currentPrice')
+                     # market_state = "Live" # Keep as Regular unless we know better
+                
+                # If we fallback to fast_info.last_price later, it might be live too.
+
                 prev_close = info.get('regularMarketPreviousClose') or fast_info.previous_close
                 
-                # Try to get explicit change fields first
+                # Check for explicit change fields in info to avoid calculation errors
+                # sometimes calculation (price - prev_close) has floating point issues or mismatches
                 change = info.get('regularMarketChange')
                 pct_change = info.get('regularMarketChangePercent')
                 
-                # If explicit change is missing, calculate it
-                if (change is None or pct_change is None) and price is not None and prev_close is not None and prev_close != 0:
+                # If we are in Pre/Post market, we must recalculate change relative to regular close
+                if market_state != "Regular" and price and prev_close:
                     change = price - prev_close
                     pct_change = (change / prev_close) * 100
                 
+                # If explicit fields are missing, calculate
+                if (change is None or pct_change is None) and price and prev_close:
+                    change = price - prev_close
+                    pct_change = (change / prev_close) * 100
+                elif pct_change is not None and market_state == "Regular":
+                     pass
+
                 name = info.get('shortName') or info.get('longName')
                 currency = info.get('currency')
                 market_cap = info.get('marketCap')
@@ -37,10 +72,12 @@ def get_quote(tickers):
                 day_low = info.get('dayLow')
                 year_high = info.get('fiftyTwoWeekHigh')
                 year_low = info.get('fiftyTwoWeekLow')
-            except:
-                # Fallback if .info fails
+                
+            except Exception:
+                # Fallback to fast_info if .info fails
                 price = fast_info.last_price
                 prev_close = fast_info.previous_close
+                market_state = "Live" # fast_info is usually live
                 
                 change = 0
                 pct_change = 0
@@ -60,6 +97,7 @@ def get_quote(tickers):
                 "symbol": ticker,
                 "name": name,
                 "price": price,
+                "market_state": market_state,
                 "currency": currency,
                 "change": change,
                 "pct_change": pct_change,
